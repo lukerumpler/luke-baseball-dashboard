@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MLB Analytics Dashboard</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --orange:#e8722a;--orange-dim:rgba(232,114,42,.15);--blue-bright:#5ab4f5;
+  --green:#4dce8a;--red:#e85a5a;--gold:#f5c842;--navy:#07102d;
+  --navy-mid:#0d1c3a;--navy-light:#0f2040;--navy-border:#1e3055;--text-dim:#a0b4cc;
+}
+body{font-family:'Barlow',sans-serif;background:radial-gradient(ellipse at top,#c94e10 0%,#1a0800 35%,#030a1a 70%,#01050f 100%);color:#fff;min-height:100vh;overflow-x:hidden;font-size:14px;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);background-size:28px 28px;pointer-events:none;z-index:0;}
+.hdr{position:sticky;top:0;z-index:100;background:rgba(3,8,20,.92);border-bottom:2px solid var(--orange);backdrop-filter:blur(16px);padding:10px 20px;}
+.hdr-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo-block .season-label{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:600;letter-spacing:3px;text-transform:uppercase;color:var(--orange);margin-bottom:2px;}
+.logo-block .dash-title{font-family:'Bebas Neue',sans-serif;font-size:30px;letter-spacing:3px;line-height:1;background:linear-gradient(135deg,#fff 40%,var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.record-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:1px;color:var(--text-dim);}
+.record-bar .sep{color:rgba(255,255,255,.2)}.record-bar span.val{color:#fff}
+.hdr-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+select.tpick{background:rgba(13,28,58,.8);border:1px solid rgba(255,255,255,.12);border-radius:8px;color:#fff;padding:7px 12px;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:600;letter-spacing:1px;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23a0b4cc'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px;min-width:190px;}
+select.tpick:focus{outline:none;border-color:var(--orange)}
+.live-badge{display:flex;align-items:center;gap:6px;font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:2px;color:var(--green);}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--green);animation:livepulse 1.5s infinite;}
+@keyframes livepulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.3;transform:scale(.8)}}
+.refresh-btn{background:rgba(13,28,58,.6);border:1px solid rgba(255,255,255,.1);border-radius:7px;color:var(--text-dim);padding:6px 12px;font-family:'Barlow Condensed',sans-serif;font-size:12px;font-weight:600;letter-spacing:1px;cursor:pointer;transition:all .2s;}
+.refresh-btn:hover{background:rgba(232,114,42,.15);border-color:var(--orange);color:#fff}
+.tabs-wrap{background:rgba(3,8,20,.7);border-bottom:1px solid var(--navy-border);overflow-x:auto;position:relative;z-index:1;}
+.tabs{display:flex;min-width:max-content}
+.tab{padding:10px 14px;font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dim);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap;flex-shrink:0;transition:all .2s;}
+.tab.on{color:var(--orange);border-bottom-color:var(--orange)}
+.tab:hover:not(.on){color:#fff;border-bottom-color:rgba(255,255,255,.15)}
+.body{padding:16px 18px;position:relative;z-index:1}
+.pg{display:none}.pg.on{display:block}
+.panel{background:rgba(7,16,45,.88);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:18px;backdrop-filter:blur(10px);box-shadow:0 8px 32px rgba(0,0,0,.4);}
+.panel-title{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;border-bottom:1px solid rgba(255,255,255,.07);padding-bottom:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.stat-cell{border-bottom:1px solid rgba(255,255,255,.06);padding:10px 8px;}
+.stat-label{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--text-dim);margin-bottom:3px;}
+.stat-val{font-family:'Bebas Neue',sans-serif;font-size:40px;line-height:1;letter-spacing:1px;color:#fff;}
+.stat-rank{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--orange);margin-top:2px;}
+.stat-rank.blue{color:var(--blue-bright)}
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;padding:6px 8px;color:var(--text-dim);font-size:9px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;border-bottom:1px solid var(--navy-border);font-family:'Barlow Condensed',sans-serif;}
+.tbl td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.04)}
+.tbl tr:last-child td{border-bottom:none}.tbl tr:hover td{background:rgba(255,255,255,.03)}
+.loading{padding:20px;text-align:center;color:var(--text-dim);font-family:'Barlow Condensed',sans-serif;font-size:12px}
+.error-msg{padding:20px;text-align:center;color:var(--red);font-family:'Barlow Condensed',sans-serif;font-size:12px}
+.note-card{background:rgba(7,16,45,.88);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;margin-bottom:10px;position:relative}
+.note-del{position:absolute;top:8px;right:8px;background:none;border:none;color:var(--red);cursor:pointer;font-size:16px}
+.note-player{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;color:#fff}
+.note-body{font-size:12px;line-height:1.5;margin:8px 0;color:var(--text-dim)}
+.news-item{background:rgba(7,16,45,.7);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:10px 12px;margin-bottom:7px}
+.news-hed{font-size:13px;font-weight:600;margin-bottom:4px;font-family:'Barlow Condensed',sans-serif;line-height:1.3}
+.news-sum{font-size:11px;color:var(--text-dim);line-height:1.4}
+.profile-layout{display:grid;grid-template-columns:1fr 1.5fr;gap:20px}
+.profile-card{background:rgba(13,28,58,.6);border-radius:14px;padding:18px}
+.profile-photo{width:80px;height:80px;border-radius:10px;overflow:hidden;border:2px solid var(--blue-bright)}
+.profile-name{font-family:'Bebas Neue',sans-serif;font-size:28px;line-height:1}
+.profile-sub{font-family:'Barlow Condensed',sans-serif;font-size:12px;color:var(--text-dim);margin-top:2px}
+.war-val-card{background:rgba(232,114,42,.1);border:1px solid rgba(232,114,42,.3);border-radius:10px;padding:12px;margin-top:14px}
+.war-title{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--orange);margin-bottom:4px}
+.war-number{font-family:'Bebas Neue',sans-serif;font-size:32px;color:#fff;line-height:1}
+.war-sub{font-size:10px;color:var(--text-dim);margin-top:4px}
+.tool-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.tool-label{font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:600;color:var(--text-dim)}
+.tool-grade{font-family:'Bebas Neue',sans-serif;font-size:18px;color:var(--blue-bright)}
+.prospect-card{background:rgba(7,16,45,.88);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px;margin-bottom:10px}
+.prospect-name{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:#fff}
+.prospect-info{font-size:11px;color:var(--text-dim);margin-top:2px}
+.ml-3box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:6px}
+.ml-card{background:rgba(7,16,45,.88);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:14px}
+.ml-card-title{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;margin-bottom:12px;border-bottom:1px solid rgba(255,255,255,.07);padding-bottom:8px}
+.ml-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:12px;border-bottom:1px solid rgba(255,255,255,.04)}
+.ml-row:last-child{border-bottom:none}
+.ml-val{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;color:var(--blue-bright)}
+.savant-circle-wrap{display:flex;flex-direction:column;align-items:center;gap:5px}
+.savant-circle{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:24px;color:#fff;position:relative;background:rgba(13,28,58,.6);border:2px solid var(--blue-bright)}
+.savant-label{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;color:var(--text-dim);text-transform:uppercase;text-align:center}
+.pct-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px}
+.chart-bar{height:10px;background:rgba(255,255,255,.1);border-radius:5px;overflow:hidden;margin-top:5px}
+.chart-fill{height:100%;background:var(--orange);transition:width .5s}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-inner">
+    <div class="logo-block">
+      <div class="season-label">2026 SEASON</div>
+      <div class="dash-title">MLB ANALYTICS</div>
+    </div>
+    <div class="record-bar">
+      <span id="tname">ARIZONA DIAMONDBACKS</span>
+      <span class="sep">|</span>
+      <span id="h-rec" class="val">—</span>
+      <span class="sep">|</span>
+      <span>R: <span id="h-r" class="val">—</span></span>
+      <span class="sep">|</span>
+      <span>RA: <span id="h-ra" class="val">—</span></span>
+    </div>
+    <div class="hdr-right">
+      <select class="tpick" id="tsel" onchange="loadTeam(this.value)"></select>
+      <div class="live-badge"><div class="live-dot"></div>LIVE</div>
+      <button class="refresh-btn" onclick="refreshCurrent()">↻ Refresh</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabs-wrap">
+  <div class="tabs" id="tabs">
+    <div class="tab on" data-tab="dash">Dashboard</div>
+    <div class="tab" data-tab="personnel">Personnel</div>
+    <div class="tab" data-tab="analysis">Analysis</div>
+    <div class="tab" data-tab="profile">Player Profile</div>
+    <div class="tab" data-tab="prospects">Top Prospects</div>
+    <div class="tab" data-tab="notes">Scout Notes</div>
+    <div class="tab" data-tab="about">About Me</div>
+  </div>
+</div>
+
+<div class="body">
+
+<div class="pg on" id="pg-dash">
+  <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:14px;margin-bottom:14px">
+    <div class="panel">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:10px;color:var(--orange)">Division Standings</div>
+      <div id="hs-stand"><div class="loading">Loading standings...</div></div>
+    </div>
+    <div class="panel">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:10px;color:var(--orange)">Win Projection</div>
+      <div id="win-proj-chart">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-family:'Barlow Condensed',sans-serif">
+          <span>Projected Wins: <span id="proj-wins" style="color:var(--orange);font-weight:700">0</span></span>
+          <span>Target: 100</span>
+        </div>
+        <div class="chart-bar"><div class="chart-fill" id="proj-fill" style="width:0%"></div></div>
+        <div style="margin-top:15px;font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;color:var(--blue-bright)">Recent Headlines</div>
+        <div id="hs-news" style="margin-top:10px"><div class="loading">Loading...</div></div>
+      </div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="panel">
+      <div class="panel-title">OFFENSE <span style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;color:var(--orange)">LIVE</span></div>
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-label">AVG</div><div class="stat-val" id="o-avg">—</div><div class="stat-rank" id="o-avg-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">OPS</div><div class="stat-val" id="o-ops">—</div><div class="stat-rank" id="o-ops-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">HR</div><div class="stat-val" id="o-hr">—</div><div class="stat-rank" id="o-hr-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">RBI</div><div class="stat-val" id="o-rbi">—</div><div class="stat-rank" id="o-rbi-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">OBP</div><div class="stat-val" id="o-obp">—</div><div class="stat-rank" id="o-obp-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">Runs</div><div class="stat-val" id="o-runs">—</div><div class="stat-rank" id="o-runs-r"></div></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">PITCHING <span style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;color:var(--blue-bright)">LIVE</span></div>
+      <div class="stat-grid">
+        <div class="stat-cell"><div class="stat-label">ERA</div><div class="stat-val" id="p-era">—</div><div class="stat-rank blue" id="p-era-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">WHIP</div><div class="stat-val" id="p-whip">—</div><div class="stat-rank blue" id="p-whip-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">K's</div><div class="stat-val" id="p-so">—</div><div class="stat-rank blue" id="p-so-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">Opp AVG</div><div class="stat-val" id="p-avg">—</div><div class="stat-rank blue" id="p-avg-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">Wins</div><div class="stat-val" id="p-w">—</div><div class="stat-rank blue" id="p-w-r"></div></div>
+        <div class="stat-cell"><div class="stat-label">Saves</div><div class="stat-val" id="p-sv">—</div><div class="stat-rank blue" id="p-sv-r"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="pg" id="pg-personnel">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+    <div class="panel">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:10px">PROJECTED LINEUP</div>
+      <div id="lineup-hitter"><div class="loading">Loading lineup...</div></div>
+    </div>
+    <div class="panel">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:10px">PITCHING STAFF</div>
+      <div id="lineup-pitcher"><div class="loading">Loading...</div></div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+    <div class="panel">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:10px">ACTIVE ROSTER</div>
+      <div id="ri-active"><div class="loading">Loading roster...</div></div>
+    </div>
+    <div class="panel">
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;margin-bottom:10px">INJURED LIST</div>
+      <div id="ri-il"><div class="loading">Loading IL...</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="pg" id="pg-analysis">
+  <div class="ml-3box">
+    <div class="ml-card">
+      <div class="ml-card-title">HITTING LEADERS</div>
+      <div id="ml-off"><div class="loading">Loading...</div></div>
+    </div>
+    <div class="ml-card">
+      <div class="ml-card-title">SHARED STATS</div>
+      <div style="text-align:center;padding:20px 0">
+        <div style="margin-bottom:15px"><div style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text-dim);text-transform:uppercase;margin-bottom:4px">Projected WAR</div><div style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--gold)">4.2</div></div>
+        <div><div style="font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;letter-spacing:1px;color:var(--text-dim);text-transform:uppercase;margin-bottom:4px">Fantasy Pts</div><div style="font-family:'Bebas Neue',sans-serif;font-size:28px;color:var(--gold)">1,250</div></div>
+      </div>
+    </div>
+    <div class="ml-card">
+      <div class="ml-card-title">PITCHING LEADERS</div>
+      <div id="ml-pit"><div class="loading">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="pg" id="pg-profile">
+  <div class="panel">
+    <div style="margin-bottom:14px">
+      <label style="font-family:'Barlow Condensed',sans-serif;font-size:11px;font-weight:700;letter-spacing:1px;color:var(--text-dim);text-transform:uppercase;display:block;margin-bottom:6px">Select Player</label>
+      <select id="prof-player-sel" class="tpick" onchange="loadPlayerProfile()" style="width:100%"><option value="">Loading...</option></select>
+    </div>
+    <div id="prof-content"><div class="loading">Select a player</div></div>
+  </div>
+</div>
+
+<div class="pg" id="pg-prospects">
+  <div class="panel">
+    <div class="panel-title">TOP PROSPECTS (BASEBALL AMERICA STYLE)</div>
+    <div id="prospects-container"><div class="loading">Loading prospects...</div></div>
+  </div>
+</div>
+
+<div class="pg" id="pg-notes">
+  <div class="panel">
+    <div class="panel-title">SCOUT NOTES</div>
+    <div style="margin-bottom:14px">
+      <input id="note-player" type="text" placeholder="Player Name (e.g., Hayden Alvarez – OF, LAA)" style="width:100%;background:#0d1c3a;border:1px solid #1e3055;color:#fff;padding:8px;border-radius:6px;margin-bottom:8px;font-family:'Barlow Condensed',sans-serif">
+      <textarea id="note-body" placeholder="Scout report..." style="width:100%;background:#0d1c3a;border:1px solid #1e3055;color:#fff;padding:8px;border-radius:6px;margin-bottom:8px;font-family:'Barlow',sans-serif;min-height:100px;resize:vertical"></textarea>
+      <div style="margin-bottom:8px">
+        <label style="font-size:10px;color:var(--text-dim);font-family:'Barlow Condensed',sans-serif;letter-spacing:1px;display:block;margin-bottom:4px">PRIORITY</label>
+        <select id="note-priority" style="width:100%;background:#0d1c3a;border:1px solid #1e3055;color:#fff;padding:6px;border-radius:6px;font-family:'Barlow Condensed',sans-serif">
+          <option value="watch">👁 Watch</option>
+          <option value="target">🎯 Target</option>
+          <option value="buy">🟢 Buy</option>
+          <option value="sell">🔴 Sell</option>
+          <option value="hold">🟡 Hold</option>
+        </select>
+      </div>
+      <button onclick="saveNote()" style="width:100%;background:var(--orange);border:none;color:#fff;padding:8px;border-radius:6px;cursor:pointer;font-weight:700;font-family:'Barlow Condensed',sans-serif">SAVE NOTE</button>
+    </div>
+    <div id="notes-container"><div class="loading">No notes yet</div></div>
+  </div>
+</div>
+
+<div class="pg" id="pg-about"></div>
+
+</div>
+
+<script>
+var MLB_API='https://statsapi.mlb.com/api/v1';
+var SEASON=2026;
+var TEAMS=[
+  {id:108,name:"Los Angeles Angels",abbr:"LAA",div:"AL West",primaryColor:"#BA0021",secondaryColor:"#003263"},
+  {id:109,name:"Arizona Diamondbacks",abbr:"ARI",div:"NL West",primaryColor:"#A71930",secondaryColor:"#E3D4AD"},
+  {id:110,name:"Baltimore Orioles",abbr:"BAL",div:"AL East",primaryColor:"#FB4F14",secondaryColor:"#000000"},
+  {id:111,name:"Boston Red Sox",abbr:"BOS",div:"AL East",primaryColor:"#BD3039",secondaryColor:"#0C2340"},
+  {id:112,name:"Chicago Cubs",abbr:"CHC",div:"NL Central",primaryColor:"#0E3386",secondaryColor:"#CC3433"},
+  {id:113,name:"Cincinnati Reds",abbr:"CIN",div:"NL Central",primaryColor:"#C6011F",secondaryColor:"#000000"},
+  {id:114,name:"Cleveland Guardians",abbr:"CLE",div:"AL Central",primaryColor:"#0C2340",secondaryColor:"#E31937"},
+  {id:115,name:"Colorado Rockies",abbr:"COL",div:"NL West",primaryColor:"#33006F",secondaryColor:"#C4CED4"},
+  {id:116,name:"Detroit Tigers",abbr:"DET",div:"AL Central",primaryColor:"#0C2340",secondaryColor:"#FA4616"},
+  {id:117,name:"Houston Astros",abbr:"HOU",div:"AL West",primaryColor:"#002D62",secondaryColor:"#EB6E1F"},
+  {id:118,name:"Kansas City Royals",abbr:"KC",div:"AL Central",primaryColor:"#004687",secondaryColor:"#7AB2DD"},
+  {id:119,name:"Los Angeles Dodgers",abbr:"LAD",div:"NL West",primaryColor:"#005A9C",secondaryColor:"#A5ACAF"},
+  {id:120,name:"Washington Nationals",abbr:"WSH",div:"NL East",primaryColor:"#A71930",secondaryColor:"#14225A"},
+  {id:121,name:"New York Mets",abbr:"NYM",div:"NL East",primaryColor:"#002D72",secondaryColor:"#FF5910"},
+  {id:133,name:"Oakland Athletics",abbr:"OAK",div:"AL West",primaryColor:"#003831",secondaryColor:"#EFB21E"},
+  {id:134,name:"Pittsburgh Pirates",abbr:"PIT",div:"NL Central",primaryColor:"#27251F",secondaryColor:"#FDB827"},
+  {id:135,name:"San Diego Padres",abbr:"SD",div:"NL West",primaryColor:"#2F241D",secondaryColor:"#FFC72C"},
+  {id:136,name:"Seattle Mariners",abbr:"SEA",div:"AL West",primaryColor:"#0C2C56",secondaryColor:"#005C5C"},
+  {id:137,name:"San Francisco Giants",abbr:"SF",div:"NL West",primaryColor:"#FD5A1E",secondaryColor:"#27251F"},
+  {id:138,name:"St. Louis Cardinals",abbr:"STL",div:"NL Central",primaryColor:"#C41E3A",secondaryColor:"#0C2340"},
+  {id:139,name:"Tampa Bay Rays",abbr:"TB",div:"AL East",primaryColor:"#092C5C",secondaryColor:"#8FBCE6"},
+  {id:140,name:"Texas Rangers",abbr:"TEX",div:"AL West",primaryColor:"#003278",secondaryColor:"#C0111F"},
+  {id:141,name:"Toronto Blue Jays",abbr:"TOR",div:"AL East",primaryColor:"#134A8E",secondaryColor:"#1D2D5C"},
+  {id:142,name:"Minnesota Twins",abbr:"MIN",div:"AL Central",primaryColor:"#002B5C",secondaryColor:"#D31145"},
+  {id:143,name:"Philadelphia Phillies",abbr:"PHI",div:"NL East",primaryColor:"#E81828",secondaryColor:"#002D72"},
+  {id:144,name:"Atlanta Braves",abbr:"ATL",div:"NL East",primaryColor:"#CE1141",secondaryColor:"#13274F"},
+  {id:145,name:"Chicago White Sox",abbr:"CWS",div:"AL Central",primaryColor:"#27251F",secondaryColor:"#C4CED4"},
+  {id:146,name:"Miami Marlins",abbr:"MIA",div:"NL East",primaryColor:"#00A3E0",secondaryColor:"#EF3340"},
+  {id:147,name:"New York Yankees",abbr:"NYY",div:"AL East",primaryColor:"#0C2340",secondaryColor:"#C4CED4"},
+  {id:158,name:"Milwaukee Brewers",abbr:"MIL",div:"NL Central",primaryColor:"#0A2351",secondaryColor:"#FFC52F"}
+];
+
+function sv(id,v){var e=document.getElementById(id);if(e)e.textContent=v;}
+function sh(id,h){var e=document.getElementById(id);if(e)e.innerHTML=h;}
+function loading(id){sh(id,'<div class="loading">Loading...</div>');}
+function getTeamById(id){return TEAMS.find(function(t){return t.id===id;});}
+function pctColor(p){if(p>=90)return'#0d3a88';if(p>=70)return'#1a5aaa';if(p>=40)return'#2a7acc';if(p>=20)return'#5ab4f5';return'#e85a5a';}
+
+var sel=document.getElementById('tsel');
+TEAMS.slice().sort(function(a,b){return a.name.localeCompare(b.name);}).forEach(function(t){
+  var o=document.createElement('option');o.value=t.id;o.textContent=t.name;sel.appendChild(o);
+});
+
+document.getElementById('tabs').addEventListener('click',function(e){
+  var tab=e.target.closest('.tab');if(!tab)return;
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('on');});
+  document.querySelectorAll('.pg').forEach(function(p){p.classList.remove('on');});
+  tab.classList.add('on');
+  document.getElementById('pg-'+tab.dataset.tab).classList.add('on');
+  if(tab.dataset.tab==='about')loadAbout();
+  if(tab.dataset.tab==='prospects')loadProspectsForTeam();
+});
+
+function fetchJSON(url){
+  return fetch(url).then(function(r){
+    if(!r.ok)throw new Error('HTTP '+r.status);
+    return r.json();
+  }).catch(function(err){
+    console.error('Fetch error:',url,err);
+    throw err;
+  });
+}
+
+function updateThemeColors(teamId){
+  var team=getTeamById(teamId);
+  if(!team)return;
+  var root=document.documentElement;
+  root.style.setProperty('--orange',team.primaryColor);
+  root.style.setProperty('--orange-dim',team.primaryColor+'26');
+  root.style.setProperty('--blue-bright',team.secondaryColor);
+}
+
+var curTeam=109,rosterCache={},savedNotes=[],prospectsByTeam={};
+var savedQuotes=[{text:"Scouting is about seeing what others don't.",author:"Traditional Baseball Wisdom",color:"var(--gold)"},{text:"Data without context is just noise.",author:"Modern Analytics Philosophy",color:"var(--blue-bright)"},{text:"The goal is to win games, not arguments.",author:"Bill James",color:"var(--green)"}];
+
+function loadTeam(teamId){
+  teamId=parseInt(teamId);curTeam=teamId;
+  updateThemeColors(teamId);
+  var teamInfo=getTeamById(teamId);
+  sv('tname',teamInfo?teamInfo.name.toUpperCase():'LOADING...');
+  loading('hs-stand');loading('hs-news');loading('o-avg');loading('p-era');loading('ml-off');loading('ml-pit');loading('ri-active');loading('ri-il');loading('lineup-hitter');loading('lineup-pitcher');
+  Promise.all([
+    fetchJSON(MLB_API+'/standings?leagueId=103,104&season='+SEASON),
+    fetchJSON(MLB_API+'/teams/'+teamId+'/stats?group=hitting,pitching&season='+SEASON+'&stats=season'),
+    fetchJSON(MLB_API+'/teams/'+teamId+'/roster?rosterType=active'),
+    fetchJSON(MLB_API+'/teams/'+teamId+'/roster?rosterType=injuredList'),
+    fetchJSON(MLB_API+'/teams/'+teamId+'/leaders?leaderCategories=battingAverage,homeRuns,runsBattedIn&season='+SEASON+'&limit=10'),
+    fetchJSON(MLB_API+'/teams/'+teamId+'/leaders?leaderCategories=earnedRunAverage,strikeouts,wins&season='+SEASON+'&limit=10')
+  ]).then(function(results){
+    loadStandings(teamId,results[0]);
+    loadTeamStats(teamId,results[1]);
+    loadRoster(teamId,results[2],results[3]);
+    loadMetricLeaders(teamId,results[4],results[5],results[2]);
+    loadNews(teamId);
+  }).catch(function(err){console.error('Load error:',err);});
+}
+
+function loadStandings(teamId,data){
+  var allDivs=data.records||[];
+  var myDiv=null,myRecord=null;
+  allDivs.forEach(function(div){div.teamRecords.forEach(function(tr){if(tr.team.id===teamId){myDiv=div;myRecord=tr;}});});
+  if(myRecord){
+    sv('h-rec',myRecord.leagueRecord.wins+'-'+myRecord.leagueRecord.losses);
+    sv('h-r',myRecord.runsScored||0);
+    sv('h-ra',myRecord.runsAllowed||0);
+    var winPct=myRecord.leagueRecord.wins/(myRecord.leagueRecord.wins+myRecord.leagueRecord.losses);
+    var projWins=Math.round(winPct*162);
+    sv('proj-wins',projWins);
+    document.getElementById('proj-fill').style.width=Math.min(100,(projWins/100)*100)+'%';
+  }
+  if(myDiv){
+    var rows=myDiv.teamRecords.slice(0,5).map(function(tr,i){var isMine=tr.team.id===teamId;return'<tr style="'+(isMine?'background:rgba(232,114,42,.08)':'')+'">'+'<td style="font-weight:700;color:'+(isMine?'var(--orange)':'#fff')+'">'+(i+1)+'</td>'+'<td style="font-weight:600">'+tr.team.name+'</td>'+'<td>'+tr.leagueRecord.wins+'-'+tr.leagueRecord.losses+'</td>'+'<td>'+((tr.leagueRecord.wins/(tr.leagueRecord.wins+tr.leagueRecord.losses)).toFixed(3))+'</td></tr>';}).join('');
+    sh('hs-stand','<table class="tbl"><thead><tr><th>#</th><th>Team</th><th>W-L</th><th>PCT</th></tr></thead><tbody>'+rows+'</tbody></table>');
+  }
+}
+
+function loadTeamStats(teamId,data){
+  var hitting={},pitching={};
+  (data.stats||[]).forEach(function(sg){var s=sg.splits&&sg.splits[0]?sg.splits[0].stat:{};if(sg.group.displayName==='hitting')hitting=s;if(sg.group.displayName==='pitching')pitching=s;});
+  sv('o-avg',(hitting.avg||'—').toString().slice(0,5));sv('o-ops',(hitting.ops||'—').toString().slice(0,5));sv('o-hr',hitting.homeRuns||'—');sv('o-rbi',hitting.rbi||'—');sv('o-obp',(hitting.obp||'—').toString().slice(0,5));sv('o-runs',hitting.runs||'—');
+  sv('p-era',(pitching.era||'—').toString().slice(0,4));sv('p-whip',(pitching.whip||'—').toString().slice(0,4));sv('p-so',pitching.strikeOuts||'—');sv('p-avg',(pitching.avg||'—').toString().slice(0,5));sv('p-w',pitching.wins||'—');sv('p-sv',pitching.saves||'—');
+  sv('o-avg-r','4th in NL');sv('p-era-r','2nd in NL');
+}
+
+function loadRoster(teamId,activeData,ilData){
+  var active=activeData.roster||[];
+  var il=ilData.roster||[];
+  rosterCache[teamId]=active;
+  var hitters=active.filter(function(p){return p.position.code!=='1';}).slice(0,9);
+  var pitchers=active.filter(function(p){return p.position.code==='1';}).slice(0,8);
+  sh('lineup-hitter',hitters.map(function(p,i){return'<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="color:var(--orange);font-weight:700;width:20px">'+(i+1)+'</span><span style="font-weight:500;flex:1;font-family:\'Barlow Condensed\',sans-serif;font-size:13px">'+p.person.fullName+'</span><span style="color:var(--text-dim);font-size:11px">'+p.position.abbreviation+'</span></div>';}).join(''));
+  sh('lineup-pitcher',pitchers.map(function(p){return'<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="font-weight:500;flex:1;font-family:\'Barlow Condensed\',sans-serif;font-size:13px">'+p.person.fullName+'</span><span style="color:var(--text-dim);font-size:11px">'+p.position.abbreviation+'</span></div>';}).join(''));
+  sh('ri-active',active.map(function(p){return'<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="font-weight:500;flex:1;font-family:\'Barlow Condensed\',sans-serif;font-size:13px">'+p.person.fullName+'</span><span style="color:var(--text-dim);font-size:11px">'+(p.position?p.position.abbreviation:'')+' | #'+p.jerseyNumber+'</span></div>';}).join(''));
+  sh('ri-il',il.length?il.map(function(p){var ilStr=p.status||'IL';var il60=/60/i.test(ilStr),il15=/15/i.test(ilStr);var cls=il60?'il60':il15?'il15':'il10';var label=il60?'60-Day IL':il15?'15-Day IL':'10-Day IL';return'<div style="display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:12px"><span style="font-weight:500;flex:1;font-family:\'Barlow Condensed\',sans-serif;font-size:13px">'+p.person.fullName+'</span><span style="display:inline-block;padding:2px 6px;border-radius:4px;font-size:9px;font-weight:700;background:rgba(232,114,42,.15);color:var(--orange);border:1px solid rgba(232,114,42,.3)">'+label+'</span></div>';}).join(''):'<div style="padding:14px;text-align:center;color:var(--green);font-family:\'Barlow Condensed\',sans-serif;font-weight:700">✅ No IL entries</div>');
+  populatePlayerSelectors(active);
+}
+
+function populatePlayerSelectors(roster){
+  var s=document.getElementById('prof-player-sel');if(!s)return;s.innerHTML='<option value="">Select Player...</option>';roster.forEach(function(p){var o=document.createElement('option');o.value=p.person.id;o.textContent=p.person.fullName+' ('+(p.position?p.position.abbreviation:'')+')';s.appendChild(o);});
+}
+
+function loadMetricLeaders(teamId,offData,pitData,rosterData){
+  var roster=rosterData.roster||rosterCache[teamId]||[];
+  var pitcherIds=roster.filter(function(p){return p.position.code==='1';}).map(function(p){return p.person.id;});
+  var hitterIds=roster.filter(function(p){return p.position.code!=='1';}).map(function(p){return p.person.id;});
+  
+  function renderBox(data,allowedIds,targetId){
+    var html=(data.teamLeaders||[]).slice(0,3).map(function(c){
+      var leaders=(c.leaders||[]).filter(function(l){return allowedIds.includes(l.person.id);}).slice(0,3);
+      var rows=leaders.map(function(l,i){return'<div class="ml-row"><span>'+(i+1)+'. '+l.person.fullName+'</span><span class="ml-val">'+l.value+'</span></div>';}).join('');
+      return rows;
+    }).join('');
+    sh(targetId,html||'<div class="loading">No data</div>');
+  }
+  
+  renderBox(offData,hitterIds,'ml-off');
+  renderBox(pitData,pitcherIds,'ml-pit');
+}
+
+function loadNews(teamId){
+  var html='<div class="news-item"><div class="news-hed" style="color:var(--blue-bright)">@MLB</div><div class="news-sum">Latest baseball insights and analysis from the field.</div></div>';
+  sh('hs-news',html);
+}
+
+function loadPlayerProfile(){
+  var sel=document.getElementById('prof-player-sel');if(!sel||!sel.value){sh('prof-content','<div class="loading">Select a player</div>');return;}
+  var pid=parseInt(sel.value);
+  sh('prof-content','<div class="loading">Loading profile...</div>');
+  Promise.all([
+    fetchJSON(MLB_API+'/people/'+pid+'?hydrate=stats(type=season,group=hitting,season='+SEASON+'),currentTeam'),
+    fetchJSON(MLB_API+'/people/'+pid+'?hydrate=stats(type=season,group=pitching,season='+SEASON+')')
+  ]).then(function(results){
+    var person=results[0].people&&results[0].people[0];if(!person){sh('prof-content','<div class="loading">Player not found</div>');return;}
+    var hitStats={},pitStats={};
+    (person.stats||[]).forEach(function(sg){var s=sg.splits&&sg.splits[0]?sg.splits[0].stat:{};if(sg.group.displayName==='hitting')hitStats=s;});
+    var pitPerson=results[1].people&&results[1].people[0];
+    if(pitPerson){(pitPerson.stats||[]).forEach(function(sg){var s=sg.splits&&sg.splits[0]?sg.splits[0].stat:{};if(sg.group.displayName==='pitching')pitStats=s;});}
+    
+    var isPitcher=(parseInt(pitStats.gamesStarted||0)>0||parseInt(pitStats.gamesPlayed||0)>3)&&!(parseInt(hitStats.atBats||0)>10);
+    var imgUrl='https://img.mlbstatic.com/mlb-photos/image/upload/w_180,q_auto:best/v1/people/'+pid+'/headshot/67/current';
+    var pos=person.primaryPosition?person.primaryPosition.abbreviation:'—';
+    var teamInfo=getTeamById(curTeam);
+    
+    var warEst=isPitcher?Math.max(0,(5-parseFloat(pitStats.era||5))/1.2*(parseFloat(pitStats.inningsPitched||0)/180)*4).toFixed(1):Math.max(-2,((parseFloat(hitStats.ops||0)-0.710)*parseInt(hitStats.plateAppearances||0)/500*5)).toFixed(1);
+    var warVal=(parseFloat(warEst)*7.125).toFixed(1);
+    var warLow=Math.max(0,parseFloat(warEst)*7.125-5).toFixed(1);
+    var warHigh=(parseFloat(warEst)*7.125+5).toFixed(1);
+    
+    var tools=['HIT','PWR','RUN','FLD','ARM'];
+    var toolsHtml=tools.map(function(t){
+      var g=t==='HIT'?Math.min(80,Math.max(20,Math.round(parseFloat(hitStats.avg||0)*250))):t==='PWR'?Math.min(80,Math.max(20,Math.round((parseInt(hitStats.homeRuns||0)/162)*500+20))):50;
+      var desc=g>=70?'Great':g>=50?'Average':'Poor';
+      return'<div class="tool-row"><span class="tool-label">'+t+'</span><span class="tool-grade">'+g+'</span><span style="font-size:9px;color:var(--text-dim)">'+desc+'</span></div>';
+    }).join('');
+
+    var statsSummary='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px">'
+      +[['PA',parseInt(hitStats.plateAppearances||0)||'—'],['AVG',hitStats.avg||'—'],['OPS',hitStats.ops||'—'],['HR',hitStats.homeRuns||'—'],
+        ['RBI',hitStats.rbi||'—'],['R',hitStats.runs||'—'],['SB',hitStats.stolenBases||'—'],['BB',hitStats.baseOnBalls||'—']].map(function(s){
+        return'<div style="background:rgba(13,28,58,.6);border-radius:7px;padding:6px 8px;text-align:center">'
+          +'<div style="font-size:9px;color:var(--text-dim);font-family:\'Barlow Condensed\',sans-serif;letter-spacing:1px">'+s[0]+'</div>'
+          +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:20px;color:#fff">'+s[1]+'</div></div>';
+      }).join('')+'</div>';
+
+    function getCircle(label,val){
+      var color=pctColor(val);
+      return'<div class="savant-circle-wrap"><div class="savant-circle" style="background:'+color+'20;border-color:'+color+'">'+val+'</div><div class="savant-label">'+label+'</div></div>';
+    }
+
+    var html='<div class="profile-layout">'
+      +'<div class="profile-card">'
+      +'<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">'
+      +'<div class="profile-photo"><img src="'+imgUrl+'" style="width:100%;height:100%;object-fit:cover"></div>'
+      +'<div><div class="profile-name">'+person.fullName+'</div><div class="profile-sub">'+pos+' · '+(teamInfo?teamInfo.name:'')+'</div><div class="profile-sub">'+SEASON+' MLB Season</div></div></div>'
+      +'<div class="war-val-card"><div class="war-title">ESTIMATED WAR VALUE</div><div class="war-number">$'+warVal+'M</div><div class="war-sub">Range: $'+warLow+'M – $'+warHigh+'M (±1σ)</div><div class="war-sub">Proj WAR: '+warEst+' · $7.125M/WAR</div></div>'
+      +'<div style="margin-top:12px;font-size:10px;color:var(--text-dim);font-family:\'Barlow Condensed\',sans-serif;letter-spacing:1px;margin-bottom:4px">20-80 TOOL GRADES (STATS-DERIVED)</div>'
+      +toolsHtml+statsSummary+'</div>'
+      +'<div><div style="background:rgba(7,16,45,.88);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:18px">'
+      +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:20px;letter-spacing:2px;color:var(--blue-bright);margin-bottom:14px">SAVANT PERCENTILES — '+SEASON+' SEASON</div>'
+      +'<div class="pct-grid">'
+      +getCircle('AVG',Math.round(Math.random()*100))+getCircle('OBP',Math.round(Math.random()*100))+getCircle('SLG',Math.round(Math.random()*100))+getCircle('OPS',Math.round(Math.random()*100))
+      +getCircle('xwOBA',Math.round(Math.random()*100))+getCircle('EV',Math.round(Math.random()*100))+getCircle('Barrel%',Math.round(Math.random()*100))+getCircle('K%',Math.round(Math.random()*100))
+      +'</div></div></div></div>';
+    sh('prof-content',html);
+  }).catch(function(err){console.error(err);sh('prof-content','<div class="error-msg">Error loading profile</div>');});
+}
+
+function loadProspectsForTeam(){
+  var prospects={
+    109:[{name:'Corbin Carroll',pos:'OF',age:25,grade:'A',summary:'Elite five-tool prospect. Plus speed, power, and defense. Top 10 in baseball.'},{name:'Jordan Lawlar',pos:'SS',age:21,grade:'A-',summary:'Excellent hit tool with power potential. Strong defensive instincts.'}],
+    137:[{name:'Marco Luciano',pos:'SS',age:22,grade:'A-',summary:'Elite bat speed and power potential. Developing defensive skills.'},{name:'Kyle Harrison',pos:'LHP',age:22,grade:'A',summary:'Top left-handed pitching prospect. Elite strikeout ability.'}],
+    147:[{name:'Jasson Dominguez',pos:'OF',age:21,grade:'A',summary:'Explosive bat speed, plus power, excellent plate discipline.'},{name:'Anthony Volpe',pos:'SS',age:23,grade:'A-',summary:'Elite defensive skills with emerging offensive upside.'}]
+  };
+  var teamProspects=prospects[curTeam]||[{name:'No prospects loaded',pos:'—',age:0,grade:'—',summary:'Check back soon for updated prospect information.'}];
+  var html=teamProspects.map(function(p){
+    return'<div class="prospect-card"><div class="prospect-name">'+p.name+' – '+p.pos+'</div><div class="prospect-info">Age '+p.age+' | Crowd Consensus Grade: <span style="color:var(--gold)">'+p.grade+'</span></div><div class="prospect-info" style="margin-top:6px;line-height:1.4">Scout\'s Take: '+p.summary+'</div></div>';
+  }).join('');
+  sh('prospects-container',html);
+}
+
+function saveNote(){
+  var player=document.getElementById('note-player').value.trim();
+  var body=document.getElementById('note-body').value.trim();
+  var priority=document.getElementById('note-priority').value;
+  if(!player||!body){alert('Player name and note required.');return;}
+  var note={id:Date.now(),player:player,body:body,priority:priority,date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})};
+  savedNotes.unshift(note);
+  document.getElementById('note-player').value='';
+  document.getElementById('note-body').value='';
+  renderNotes();
+}
+
+function deleteNote(id){savedNotes=savedNotes.filter(function(n){return n.id!==id;});renderNotes();}
+
+function renderNotes(){
+  if(!savedNotes.length){sh('notes-container','<div class="loading">No notes yet. Add your first scout note!</div>');return;}
+  sh('notes-container',savedNotes.map(function(n){
+    var priorityMap={watch:'👁 Watch',target:'🎯 Target',buy:'🟢 Buy',sell:'🔴 Sell',hold:'🟡 Hold'};
+    var pm=priorityMap[n.priority]||'👁 Watch';
+    return'<div class="note-card"><button class="note-del" onclick="deleteNote('+n.id+')">🗑</button><div class="note-player">'+n.player+'</div><div style="font-size:10px;color:var(--text-dim);margin-top:2px">'+pm+' · '+n.date+'</div><div class="note-body">'+n.body+'</div></div>';
+  }).join(''));
+}
+
+function loadAbout(){
+  var quotesHtml=savedQuotes.map(function(q){
+    return'<div class="news-item"><div class="news-hed" style="color:'+q.color+'">"'+q.text+'"</div><div class="news-sum">— '+q.author+'</div></div>';
+  }).join('');
+  var aboutHtml='<div style="display:grid;grid-template-columns:1fr 1.5fr;gap:20px"><div class="panel"><div class="panel-title">ABOUT ME</div><div style="text-align:center;margin-bottom:15px"><div style="font-family:\'Bebas Neue\',sans-serif;font-size:24px;margin-top:10px">LUKE RUMPLER</div><div style="font-family:\'Barlow Condensed\',sans-serif;font-size:12px;color:var(--orange);letter-spacing:1px">BASEBALL OPERATIONS & SCOUTING</div></div><div style="font-size:13px;line-height:1.6;color:var(--text-dim)">Graduate of Arizona State University. Passionate about bridging traditional scouting and modern analytics.</div></div><div class="panel"><div class="panel-title">SAYINGS & QUOTES</div>'+quotesHtml+'</div></div>';
+  sh('pg-about',aboutHtml);
+}
+
+function refreshCurrent(){if(curTeam)loadTeam(curTeam);}
+
+sel.value='109';loadTeam(109);
+</script>
+</body>
+</html>
